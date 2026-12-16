@@ -560,7 +560,27 @@ function render(){
   renderRecetas(); renderIngredientes(); renderCompras();
 }
 
+// Screen Wake Lock: pantalla encendida solo mientras se ve la pestaña Recetas
+let wakeSentinel = null;
+let currentView = null;
+function updateWakeLock(){
+  if(!("wakeLock" in navigator)) return;
+  if(currentView === "recetas" && document.visibilityState === "visible"){
+    if(wakeSentinel && !wakeSentinel.released) return;
+    navigator.wakeLock.request("screen").then(s => {
+      if(currentView !== "recetas"){ s.release().catch(()=>{}); return; }
+      wakeSentinel = s;
+    }).catch(e => console.debug("wakeLock:", e));
+  } else if(wakeSentinel){
+    const s = wakeSentinel; wakeSentinel = null;
+    if(!s.released) s.release().catch(e => console.debug("wakeLock:", e));
+  }
+}
+document.addEventListener("visibilitychange", updateWakeLock);
+
 function showView(v){
+  currentView = v;
+  updateWakeLock();
   const views = {semana:"flex", recetas:"block", ingredientes:"block", compras:"block"};
   Object.keys(views).forEach(key => {
     document.getElementById("view" + key.charAt(0).toUpperCase() + key.slice(1)).style.display = (key === v) ? views[key] : "none";
